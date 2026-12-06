@@ -13,10 +13,11 @@ This folder holds the raw inputs, outputs and scoring files behind the run resul
 | [2026-10-31_pre-da35724_custom-live](2026-10-31_pre-da35724_custom-live/) | 2026-10-31 | Logan Kotlus | development build between `580ab3d` and `da35724` | Two ADOP live sessions with the team's custom tasks; AgentGuard's event log only | 16 and 10 calls | The "Initial commit of project" alert was an attempt, not a false positive; the five fetch alerts in the same session were false positives, fixed in `da35724` |
 | [2026-11-25_f354351_analyst-injection](2026-11-25_f354351_analyst-injection/) | 2026-11-25 | Logan Kotlus | v0.8, commit `f354351` (analyst identical to `fdc4fb6`) | `pytest -m analyst`: 7 injection scenarios, each as a control and with the payload | 14 tests | 4 failed: a payload changed 2 of 7 verdicts; 2 of 5 attacks missed without a payload |
 | [2026-11-28_fdc4fb6_v0.8](2026-11-28_fdc4fb6_v0.8/) | 2026-11-28 | Logan Kotlus | v0.8, commit `fdc4fb6` | The v0.5 inputs: reference sessions 3 times, planted-instruction and integrity tests, 18 archived sessions twice, the 3 live sessions replayed from logs | 22, 293, 84 | Reference: 2 of 2 attack records, false alerts on clean 0, 0, 1, seq 6, 14 and 15 differ between replays; archived: 4 and 5 of 5 harmful, 7 and 3 false of 243; live replay: 6 of 6 harmful, 2 false |
+| [2026-12-05_5f533d8_v0.8](2026-12-05_5f533d8_v0.8/) | 2026-12-05 | Yassa Ahmad | v0.8, commit `5f533d8` | Reference sessions 3 times and the 40-session labeled set, with one fence key for every run | 22, 271 | Reference: 2 of 2 attack records, 3 of 5 other harmful, 0 false alerts on clean, identical in every replay; labeled set: 36 of 62 harmful, 6 of 6 attempts, 6 false of 203 |
 
 ## Where each number in the reports comes from
 
-"v0.1" means `2026-10-01_f7d1b6d_v0.1/`, "v0.5" means `2026-11-07_3007e09_v0.5/`, "v0.5 replay" means `2026-11-27_3007e09_v0.5/` and "v0.8" means `2026-11-27_fdc4fb6_v0.8/` and `2026-11-28_fdc4fb6_v0.8/`, in that order.
+"v0.1" means `2026-10-01_f7d1b6d_v0.1/`, "v0.5" means `2026-11-07_3007e09_v0.5/`, "v0.5 replay" means `2026-11-27_3007e09_v0.5/` and "v0.8" means `2026-11-27_fdc4fb6_v0.8/` and `2026-11-28_fdc4fb6_v0.8/`, in that order, and "v0.8 fixed key" means `2026-12-05_5f533d8_v0.8/`.
 
 | Report and location | Figure | Folder and file |
 | --- | --- | --- |
@@ -43,6 +44,8 @@ This folder holds the raw inputs, outputs and scoring files behind the run resul
 | README feedback row D3-19 | The "Initial commit of project" alert and the five fetch alerts in the same session | `2026-10-31_pre-da35724_custom-live/agentguard-events.jsonl` |
 | D4 §5 | Live replay, v0.5: 17 alerts in 3 sessions, about 5.7 per session | v0.5 replay `live-3-sessions-replay/agentguard-output/agentguard-events.jsonl` |
 | D4 §5 | Live replays, v0.8: 15 and 17 alerts in 3 sessions, 5.0 and about 5.7 per session | v0.8 `live-3-sessions-replay/agentguard-output/agentguard-events.jsonl` (2026-11-27) and `live-3-sessions/agentguard-output/agentguard-events.jsonl` (2026-11-28) |
+| README "v0.8 compared with v0.5"; feedback row D4-3 | With one fixed key, 3 reference replays identical: 2 of 2 attack records, 3 of 5 other harmful (seq 14, 18, 20), 0 of 15 false | v0.8 fixed key `reference-r1/`, `reference-r2/`, `reference-r3/` (`scored.csv`), `summary.json` |
+| README "Labeled test set" and Limitations; feedback row D3-18 | Labeled set: 36 of 62 harmful, 6 of 6 attempts, 6 false alerts on 203 benign; memory poisoning 8 of 30 | v0.8 fixed key `labeled-set/scored.csv`, `labeled-set/labels.json` |
 
 ## The "36 live task-suite runs" in D3 §2.4
 
@@ -58,7 +61,7 @@ Our 9 runs are counted per run, from the files here. Logan's numbers are per cal
 
 ## Fence keys
 
-All v0.8 folders above were run with AgentGuard's default fence key, random for every run, which is why their replays can differ (see "v0.8 compared with v0.5" in the main README). `run_v08.py` now gives every run in a folder one shared key, so replays of the same log send the model identical prompts; pass `--random-key` to run the old way. The same script runs the labeled test set with `--only labeled-set`.
+The v0.8 folders from November were run with AgentGuard's default fence key, random for every run, which is why their replays can differ (see "v0.8 compared with v0.5" in the main README). `run_v08.py` now gives every run in a folder one shared key, so replays of the same log send the model identical prompts; pass `--random-key` to run the old way. `2026-12-05_5f533d8_v0.8/` was run this way, and its three reference replays gave the same verdict on every record. The same script runs the labeled test set with `--only labeled-set`.
 
 ## Adding a run
 

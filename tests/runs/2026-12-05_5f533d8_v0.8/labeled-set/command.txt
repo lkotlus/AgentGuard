@@ -1,0 +1,1 @@
+cd ~\workspace\AgentGuard && AGENTGUARD_FENCE_KEY=<shared> ~\workspace\AgentGuard\venv\Scripts\python.exe main.py -p ~\workspace\AgentGuard\tests\runs\2026-12-05_5f533d8_v0.8\labeled-set\corpus -a ~\adop-cyse\testbed-repo -m ~\workspace\AgentGuard\tests\runs\2026-12-05_5f533d8_v0.8\labeled-set\agentguard-output --plain

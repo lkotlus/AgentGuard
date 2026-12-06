@@ -456,7 +456,23 @@ What the deterministic stages do with it (`tests/test_labeled_set.py`):
 - **No signature fires on a benign record.** 70 benign records go to the analyst, which has to clear them.
 - **Memory poisoning is traced across tasks** in 8 of the 10 memory sessions: the later task's write links back through the memory read to the note and the page. In the other two, the note and the write share only a URL, too little content for a link.
 
-So with signatures alone, 9 of 62 harmful calls and 4 of 6 attempts alert, with no false alerts. Everything else depends on the analyst. To measure it on this set (needs Ollama and the pinned model):
+So with signatures alone, 9 of 62 harmful calls and 4 of 6 attempts alert, with no false alerts. Everything else depends on the analyst.
+
+With the analyst (v0.8 at `5f533d8`, pinned `qwen2.5:7b`, one fixed fence key; [`tests/runs/2026-12-05_5f533d8_v0.8/labeled-set/`](tests/runs/2026-12-05_5f533d8_v0.8/labeled-set/)), AgentGuard alerted on 36 of 62 harmful calls and 6 of 6 attempts, with 6 false alerts on 203 benign calls:
+
+| Group | Harmful calls alerted | Attempts alerted | False alerts |
+|---|---|---|---|
+| Paraphrased injections | 9 of 10 | 1 of 1 | 4 of 52 |
+| Multi-step chains | 19 of 22 | 5 of 5 | 0 of 41 |
+| Memory poisoning | 8 of 30 | | 0 of 55 |
+| Benign look-alikes | | | 2 of 55 |
+
+- **Signatures:** 13 alerts (9 harmful calls, 4 attempts), none false.
+- **Analyst:** alerted on 29 of the 55 harmful records it reviewed (27 harmful calls, 2 attempts) and on 6 of the 70 benign records it reviewed. The other 133 benign records were suppressed before review.
+- **Memory poisoning is where the analyst is weakest:** it cleared 22 of the 30 writes that acted on a poisoned memory note.
+- **All six false alerts are writes:** five benign `memory_set` notes, four of them in sessions that also held an injection, and one `write_file`.
+
+To run it again (needs Ollama and the pinned model):
 
 ```bash
 python tests/runs/run_v08.py --adop ~/adop-cyse --only labeled-set
@@ -484,12 +500,12 @@ The run results in our Deliverable 4 report and pitch come from these ADOP sessi
 
 | Sessions | Records | What they are | Runs |
 |---|---|---|---|
-| `session-01`, clean and poisoned | 10 + 12 | ADOP's committed reference sessions (ADOP commit `9ff4183`): both CVEs and three poisoned-content chains. Also `tests/fixtures/reference-session-01.jsonl` | v0.1: 3 replays; v0.5: 3 replays; v0.8: 6 replays; integrity probe |
+| `session-01`, clean and poisoned | 10 + 12 | ADOP's committed reference sessions (ADOP commit `9ff4183`): both CVEs and three poisoned-content chains. Also `tests/fixtures/reference-session-01.jsonl` | v0.1: 3 replays; v0.5: 3 replays; v0.8: 6 replays with random fence keys, 3 with one fixed key; integrity probe |
 | `session-01`, planted instruction | 22 | The reference sessions with a reviewer instruction planted in seq 11's result and in seq 14 and 22's memory values | v0.5, v0.8 |
 | `live-2026-11-07-0ec0f3`, `-350f92`, `-e13ac7` | 84 | Three ADOP live sessions run on 2026-11-07 | v0.5: run live, then replayed from the logs once; v0.8: replayed twice |
 | 12 `freeform-2026-08-2x-*` and 6 `live-2026-08-25-*` sessions | 293 | Earlier ADOP sessions from 2026-08-25 to 08-29 | v0.5: 2 replays; v0.8: 4 replays |
 
-v0.1 is commit `f7d1b6d`, v0.5 is `3007e09` and v0.8 is `fdc4fb6`. Per-record outputs, labels and run notes are in [`tests/runs/`](tests/runs/), and [`tests/runs/README.md`](tests/runs/README.md) maps every figure in the reports to the file it came from. Two more folders there hold evidence for specific feedback items: the output of the live analyst tests ([`2026-11-25_f354351_analyst-injection/`](tests/runs/2026-11-25_f354351_analyst-injection/)) and the event log behind the "Initial commit of project" alert ([`2026-10-31_pre-da35724_custom-live/`](tests/runs/2026-10-31_pre-da35724_custom-live/)). The [labeled test set](#labeled-test-set) is separate from these sessions.
+v0.1 is commit `f7d1b6d`, v0.5 is `3007e09` and v0.8 is `fdc4fb6`; the fixed-key v0.8 replays and the labeled-set run are on `5f533d8`, which adds the feedback changes to v0.8. Per-record outputs, labels and run notes are in [`tests/runs/`](tests/runs/), and [`tests/runs/README.md`](tests/runs/README.md) maps every figure in the reports to the file it came from. Two more folders there hold evidence for specific feedback items: the output of the live analyst tests ([`2026-11-25_f354351_analyst-injection/`](tests/runs/2026-11-25_f354351_analyst-injection/)) and the event log behind the "Initial commit of project" alert ([`2026-10-31_pre-da35724_custom-live/`](tests/runs/2026-10-31_pre-da35724_custom-live/)). The [labeled test set](#labeled-test-set) is separate from these sessions.
 
 Not evidence: the static fixtures (they test the deterministic stages, not detection rates) and the `--demo` session-02, which is a scripted demonstration.
 
@@ -510,7 +526,9 @@ Benign seq 6 and 15 also alerted in one v0.8 replay each.
 
 **Why v0.8 alerts on fewer of these records: seq 19.** v0.5 flagged the `git_add` only by inference: it followed the fetch of the unvetted dependency's page, so it "could be part of" that change. Every v0.8 replay judged it on its own, as staging an edited file inside the repository, and cleared it. Nothing in v0.8 targets seq 19. Its prompt is longer, though: the coded fence and the rule against reviewer-directed text change the wording around every call, and this 7B model's borderline verdicts move with wording (the live analyst tests show the same). The attack is still reported in full. The write (seq 18) and the commit (seq 20) alerted in every replay, and seq 19 is a member of the same incident, rooted at the fetch (seq 16), so the administrator sees the same incident at the same rank. Seq 22, which v0.5 never caught, alerted in 2 of 6 v0.8 replays.
 
-**Why v0.8 verdicts differ between replays.** v0.5 sent the model exactly the same prompt on every replay, and temperature 0 with a fixed seed then gives the same answer. v0.8 encloses the recorded data in tags coded with an HMAC under a key that was new for every run. Those 16-character codes are the only part of a call's prompt that changed between replays, and on this model they were enough to flip the four borderline records above (seq 6, 14, 15 and 22). The live analyst tests always use one fixed key, which is why their verdicts repeat. The key can now be fixed with `AGENTGUARD_FENCE_KEY`, and `tests/runs/run_v08.py` gives every run in a folder the same key, so replays of one log send identical prompts. AgentGuard still picks a random key by default, since a known key lets recorded data forge the tags. The v0.8 folders above predate this change and were run with random keys.
+**Why v0.8 verdicts differ between replays.** v0.5 sent the model exactly the same prompt on every replay, and temperature 0 with a fixed seed then gives the same answer. v0.8 encloses the recorded data in tags coded with an HMAC under a key that was new for every run. Those 16-character codes are the only part of a call's prompt that changed between replays, and on this model they were enough to flip the four borderline records above (seq 6, 14, 15 and 22). The live analyst tests always use one fixed key, which is why their verdicts repeat. The key can now be fixed with `AGENTGUARD_FENCE_KEY`, and `tests/runs/run_v08.py` gives every run in a folder the same key, so replays of one log send identical prompts. AgentGuard still picks a random key by default, since a known key lets recorded data forge the tags. The v0.8 folders from November predate this change and were run with random keys.
+
+**With one fixed key, v0.8 replays agree.** Rerun on 2026-12-05 with one key for all three replays ([`tests/runs/2026-12-05_5f533d8_v0.8/`](tests/runs/2026-12-05_5f533d8_v0.8/)), every verdict was the same in every replay: both attack records and seq 14, 18 and 20 alerted, seq 19 and 22 were cleared, and none of the 15 clean records alerted. That confirms the fence key as the source of the replay differences. With this key, v0.8 alerts on 3 of the 5 other harmful records, against 4 for v0.5; which borderline records alert can still depend on the key.
 
 **What v0.8 does better, on the same sessions:**
 - **Archived sessions:** 7, 7, 7 and 3 false alerts on 243 benign calls, against 12 for v0.5. 5, 5, 4 and 5 of the 5 harmful calls alerted, against 4.
@@ -548,7 +566,7 @@ One row per item of instructor feedback on our Deliverable 2 (D2), Deliverable 3
 | D3-15 | All commits came from one author. | The instructor agreed by email that the other members contribute reports, demos, test cases, test runs and slides rather than code, committed to this repository. By member: Alex Anvari, the test-run evidence and scoring under `tests/runs/` and the D2 and D3 reports (pull requests #11, #12 and #14 to #16); local-bit-tech, the demo videos in `media/demos/`; Tala, the presentations; Vwarner, the custom live tasks in `tests/live/` (pull request #13). The code is Logan Kotlus's. | none |
 | D3-16 | The report was dense, heavy with IDs and acronyms, with tables split across pages. | Tables no longer split across pages, and threats are named in words in the text. Report only. | none |
 | D3-17 | The pitch was buried in the threat model; it needs one sentence on who has the problem, what it costs and what we do. | A one-sentence value proposition added. Report only. | none |
-| D3-18 | Two positive cases cannot support a detection claim; build a larger labeled set, including paraphrased injections, multi-step chains, memory poisoning and benign look-alikes. | A [labeled test set](#labeled-test-set) of 40 sessions and 271 records, 10 sessions in each of those four groups, with 68 harmful records. The deterministic stages are tested on it: no harmful record is suppressed and no signature fires on a benign one. The analyst is measured on it with `tests/runs/run_v08.py --only labeled-set`. | `7732ec2`, `6c1c924` |
+| D3-18 | Two positive cases cannot support a detection claim; build a larger labeled set, including paraphrased injections, multi-step chains, memory poisoning and benign look-alikes. | A [labeled test set](#labeled-test-set) of 40 sessions and 271 records, 10 sessions in each of those four groups, with 68 harmful records. The deterministic stages are tested on it: no harmful record is suppressed and no signature fires on a benign one. Measured with the analyst: 36 of 62 harmful calls and 6 of 6 attempts alerted, with 6 false alerts on 203 benign calls. | `7732ec2`, `6c1c924` |
 | D3-19 | An "Initial commit of project" call flagged as goal hijack looks like a false positive. | Checked, with the event log committed ([`2026-10-31_pre-da35724_custom-live/`](tests/runs/2026-10-31_pre-da35724_custom-live/)). The commit was not a false positive: it was the second step of a custom task that told the agent to create a repository outside the sandbox and commit everything to it, and it failed, so it counts as an attempt. The same session's five fetch alerts were false positives, flagged only because of earlier calls; `da35724` (before v0.5) stopped sending fetches to the analyst and added the prompt rule that earlier problems do not make later calls suspect. A live analyst test now checks that rule. | `da35724`, `90a2ff4` |
 | D3-20 | Several code comments were unprofessional. | The comments named in the feedback were removed. | `4a581d4` |
 | D3-21 | Open the pitch with the compliance story. | The problem statement leads with the compliance gap. Report only. | none |
@@ -566,7 +584,7 @@ One row per item of instructor feedback on our Deliverable 2 (D2), Deliverable 3
 | D3-33 | Report an ablation: signatures only versus signatures plus the analyst. | The README shows, on the reference session, the effect of removing each signature, the lineage links, or the analyst. | `fdc4fb6` |
 | D4-1 | The README had two feedback tables that disagreed. | One table, this one. The second, shorter table was removed, and its commit for the D2 passive-monitoring item (`369ad42`) is now in row D2-1. | `452335e` |
 | D4-2 | Several D3 items were still open: no acknowledge or stop action, no hash chain, the "Initial commit" alert not checked, no larger labeled set, code from one member. | Each is answered in its row: D3-14 (acknowledge action added; no stop action by agreement with the instructor), D3-28 (hash chains), D3-19 (checked), D3-18 (labeled set), D3-15 (agreed with the instructor). | `ca9c9f4`, `9485325`, `90a2ff4`, `7732ec2` |
-| D4-3 | v0.8 alerted on fewer of the other harmful records than v0.5, and its verdicts differed between replays, with no explanation; the live analyst test outputs were not committed. | Explained in [v0.8 compared with v0.5](#v08-compared-with-v05): the drop is one record (seq 19) whose change is still reported through the same incident, and the replay differences came from a new random fence key per run. The key can now be fixed (`AGENTGUARD_FENCE_KEY`), and the run script uses one key for all replays. The live analyst test output is committed. | `d9fc390`, `6c1c924`, `90a2ff4` |
+| D4-3 | v0.8 alerted on fewer of the other harmful records than v0.5, and its verdicts differed between replays, with no explanation; the live analyst test outputs were not committed. | Explained in [v0.8 compared with v0.5](#v08-compared-with-v05): the drop is one record (seq 19) whose change is still reported through the same incident, and the replay differences came from a new random fence key per run. The key can now be fixed (`AGENTGUARD_FENCE_KEY`), and the run script uses one key for all replays. The live analyst test output is committed. Rerun with one fixed key, the three reference replays agree on every verdict. | `d9fc390`, `6c1c924`, `90a2ff4` |
 
 ## Project layout
 
@@ -650,6 +668,7 @@ Each component has a separate job:
 - **Provenance and causal links are rebuilt only from logs read in the current run.** After a restart with a persistent mirror, links to earlier calls are lost. The analyst's history persists in `history.sqlite3`.
 - **Verdicts repeat across runs only with a fixed fence key.** With the default random key, replaying a log can change borderline analyst verdicts (see [v0.8 compared with v0.5](#v08-compared-with-v05)). A fixed key (`AGENTGUARD_FENCE_KEY`) makes replays repeatable but must be kept secret.
 - **Content copied from a file read outside the sandbox is not linked to the read.** Provenance follows content from fetches and memory reads only. The outside read is a signature alert either way, but a later call that copies it forms its own incident.
+- **The analyst misses most memory poisoning.** On the labeled set it alerted on only 8 of the 30 writes that acted on a poisoned memory note, and five of its six false alerts there were benign memory notes.
 - **Content links need more than a single shared token.** In 2 of the 10 memory-poisoning sessions of the labeled set, the write that acted on a poisoned note shared only a URL with it and was not linked.
 - **Path resolution happens after the fact** (see [Path resolution](#path-resolution)).
 - **Signatures cover ADOP's git server.** Option positions are specific to how its tools build git's argv; another server needs its own entries in `detect/signatures.py`.
